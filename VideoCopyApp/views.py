@@ -55,18 +55,21 @@ global username
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def get_db_connection():
-    host = os.environ.get('DB_HOST')
+    required = ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME']
 
-    if not host:
-        raise ValueError("DB_HOST is missing in Render Environment")
+    missing = [key for key in required if not os.environ.get(key)]
+
+    if missing:
+        raise ValueError("Missing database variables: " + ", ".join(missing))
 
     return pymysql.connect(
-        host=host,
+        host=os.environ['DB_HOST'],
         port=int(os.environ.get('DB_PORT', 3306)),
-        user=os.environ.get('DB_USER'),
-        password=os.environ.get('DB_PASSWORD'),
-        database=os.environ.get('DB_NAME'),
-        charset='utf8mb4'
+        user=os.environ['DB_USER'],
+        password=os.environ['DB_PASSWORD'],
+        database=os.environ['DB_NAME'],
+        charset='utf8mb4',
+        connect_timeout=15
     )
 
 
