@@ -54,6 +54,16 @@ global username
 #  CKKS HOMOMORPHIC ENCRYPTION CONTEXT
 # ═══════════════════════════════════════════════════════════════════════════════
 
+def get_db_connection():
+    return pymysql.connect(
+        host=os.environ.get('DB_HOST'),
+        port=int(os.environ.get('DB_PORT', 3306)),
+        user=os.environ.get('DB_USER'),
+        password=os.environ.get('DB_PASSWORD'),
+        database=os.environ.get('DB_NAME'),
+        charset='utf8mb4'
+    )
+
 class CKKSContext:
     """
     Pure-Python CKKS implementation.
@@ -602,8 +612,7 @@ def UserLoginAction(request):
         status   = "none"
         users    = request.POST.get('t1', False)
         password = request.POST.get('t2', False)
-        con = pymysql.connect(host='127.0.0.1', port=3306, user='root',
-                              password='root', database='videocopy', charset='utf8')
+        con = get_db_connection()
         with con:
             cur = con.cursor()
             cur.execute("SELECT username, password FROM register")
