@@ -522,8 +522,7 @@ def DownloadVideoAction(request):
 def DownloadVideo(request):
     if request.method == 'GET':
         global username
-        con = pymysql.connect(host='127.0.0.1', port=3306, user='root',
-                              password='root', database='videocopy', charset='utf8')
+        con = get_db_connection()
         with con:
             cur = con.cursor()
             cur.execute("SELECT * FROM videos WHERE username=%s", (username,))
@@ -585,8 +584,7 @@ def RegisterAction(request):
         address  = request.POST.get('t5', False)
         output   = "none"
 
-        con = pymysql.connect(host='127.0.0.1', port=3306, user='root',
-                              password='root', database='videocopy', charset='utf8')
+        con = get_db_connection()
         with con:
             cur = con.cursor()
             cur.execute("SELECT username FROM register")
