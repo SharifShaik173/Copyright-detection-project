@@ -1,25 +1,21 @@
+
 # Web framework
-Django==2.1.7
+Django==5.2.19
 
 # Database
-PyMySQL==0.9.3
+PyMySQL==1.1.1
 
-# Computer vision — HOG, ZMV, colour histograms
-opencv-python-headless==4.5.5.64
+# Computer vision
+opencv-python-headless==4.10.0.84
 
-# Numerical — CKKS encoding (DCT), matrix ops
-numpy==1.21.6
-scipy==1.7.3
+# Numerical processing
+numpy==1.26.4
+scipy==1.11.4
 
-# Paillier HE (legacy key compatibility)
+# Homomorphic encryption
 phe==1.5.0
 
-# NOTE: For production CKKS, replace the CKKSContext class with TenSEAL:
-#   pip install tenseal
-# or Microsoft SEAL via Python bindings.
-# The interface (encode/encrypt/he_cosine_similarity) is identical.
-
-
-pymupdf
+# Additional packages
+PyMuPDF
 google-generativeai
 gunicorn
