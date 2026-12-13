@@ -519,23 +519,77 @@ def checkDuplicate(video_path):
 
 def DownloadVideoAction(request):
     if request.method == 'GET':
-        name = request.GET.get('name', False)
-        with open("VideoCopyApp/static/Videos/" + name, "rb") as f:
-            data = f.read()
-        resp = HttpResponse(data, content_type='application/force-download')
-        resp['Content-Disposition'] = 'attachment; filename=' + name
-        return resp
+        username = request.session.get('username')
+
+        if not username:
+            return render(request, 'UserLogin.html', {
+                'data': 'Please login first'
+            })
+
+        name = request.GET.get('name')
+
+        if not name or os.path.basename(name) != name:
+            return HttpResponse('Invalid filename', status=400)
+
+        con = get_db_connection()
+        try:
+            cur = con.cursor()
+            cur.execute(
+                "SELECT link FROM videos WHERE username=%s AND filename=%s",
+                (username, name)
+            )
+            row = cur.fetchone()
+        finally:
+            con.close()
+
+        if not row or not row[0]:
+            return HttpResponse('Video not found', status=404)
+
+        video_path = os.path.join(
+            'VideoCopyApp/static/Videos',
+            os.path.basename(row[0])
+        )
+
+        if not os.path.isfile(video_path):
+            return HttpResponse('Video file not found', status=404)
+
+        with open(video_path, 'rb') as f:
+            response = HttpResponse(
+                f.read(),
+                content_type='application/octet-stream'
+            )
+
+        response['Content-Disposition'] = (
+            f'attachment; filename="{name}"'
+        )
+        return response
 
 
 def DownloadVideo(request):
+    username = request.session.get('username')
+
+    if not username:
+        return render(request, 'UserLogin.html', {
+            'data': 'Please login first'
+        })
+
     if request.method == 'GET':
-        global username
         con = get_db_connection()
-        with con:
+        try:
             cur = con.cursor()
-            cur.execute("SELECT * FROM videos WHERE username=%s", (username,))
+            cur.execute(
+                "SELECT * FROM videos WHERE username=%s",
+                (username,)
+            )
             rows = cur.fetchall()
-        return render(request, 'UserScreen.html', {'rows': rows, 'username': username})
+        finally:
+            con.close()
+
+        return render(
+            request,
+            'UserScreen.html',
+            {'rows': rows, 'username': username}
+        )
 
 
 def UploadVideo(request):
@@ -544,91 +598,139 @@ def UploadVideo(request):
 
 
 def UploadVideoAction(request):
+    username = request.session.get('username')
+
+    if not username:
+        return render(request, 'UserLogin.html', {
+            'data': 'Please login first'
+        })
+
     if request.method == 'POST':
-        global username
-        myfile = request.FILES['t1'].read()
-        fname  = request.FILES['t1'].name
-        temp   = "VideoCopyApp/static/" + fname
-        if os.path.exists(temp):
-            os.remove(temp)
-        with open(temp, "wb") as f:
-            f.write(myfile)
+        uploaded_file = request.FILES.get('t1')
+
+        if not uploaded_file:
+            return render(request, 'UploadVideo.html', {
+                'data': 'Please select a video'
+            })
+
+        fname = os.path.basename(uploaded_file.name)
+
+        # Ensure upload directories exist
+        os.makedirs('VideoCopyApp/static', exist_ok=True)
+        os.makedirs('VideoCopyApp/static/Videos', exist_ok=True)
+
+        temp = os.path.join('VideoCopyApp/static', fname)
+
+        with open(temp, 'wb') as f:
+            for chunk in uploaded_file.chunks():
+                f.write(chunk)
 
         status, matched, detail = checkDuplicate(temp)
         dd = str(date.today())
 
         if status == "Unique":
-            os.rename(temp, "VideoCopyApp/static/Videos/" + fname)
+            final_path = os.path.join(
+                'VideoCopyApp/static/Videos', fname
+            )
+            os.replace(temp, final_path)
             link = fname
         else:
             os.remove(temp)
             link = matched
 
         db = get_db_connection()
-        cur = db.cursor()
-        cur.execute("INSERT INTO videos VALUES(%s,%s,%s,%s,%s)",
-                    (username, fname, dd, status, link))
-        db.commit(); db.close()
+        try:
+            cur = db.cursor()
+            cur.execute(
+                """INSERT INTO videos
+                (username, filename, `date`, status, link)
+                VALUES (%s, %s, %s, %s, %s)""",
+                (username, fname, dd, status, link)
+            )
+            db.commit()
+        finally:
+            db.close()
 
         context = {
             'upload_result': {
-                'status'  : status,
-                'fname'   : fname,
-                'matched' : matched,
-                'detail'  : detail,
+                'status': status,
+                'fname': fname,
+                'matched': matched,
+                'detail': detail,
             }
         }
-        return render(request, 'UploadVideo.html', context)
 
+        return render(request, 'UploadVideo.html', context)
 
 def RegisterAction(request):
     if request.method == 'POST':
-        global username
-        username = request.POST.get('t1', False)
-        password = request.POST.get('t2', False)
-        contact  = request.POST.get('t3', False)
-        email    = request.POST.get('t4', False)
-        address  = request.POST.get('t5', False)
-        output   = "none"
+
+        username = request.POST.get('t1')
+        password = request.POST.get('t2')
+        contact = request.POST.get('t3')
+        email = request.POST.get('t4')
+        address = request.POST.get('t5')
 
         con = get_db_connection()
-        with con:
-            cur = con.cursor()
-            cur.execute("SELECT username FROM register")
-            for row in cur.fetchall():
-                if row[0] == username:
-                    output = username + " — username already exists"
-                    break
 
-        if output == "none":
-            db = get_db_connection()
-            cur = db.cursor()
-            cur.execute("INSERT INTO register VALUES(%s,%s,%s,%s,%s)",
-                        (username, password, contact, email, address))
-            db.commit(); db.close()
-            output = "Registration successful. Please login to continue."
+        try:
+            cur = con.cursor()
+
+            cur.execute(
+                "SELECT username FROM register WHERE username=%s",
+                (username,)
+            )
+
+            if cur.fetchone():
+                output = username + " — username already exists"
+
+            else:
+                cur.execute(
+                    """INSERT INTO register
+                    (username, password, contact, email, address)
+                    VALUES (%s, %s, %s, %s, %s)""",
+                    (username, password, contact, email, address)
+                )
+
+                con.commit()
+
+                output = "Registration successful. Please login to continue."
+
+        finally:
+            con.close()
 
         return render(request, 'Register.html', {'data': output})
 
-
 def UserLoginAction(request):
-    global username
     if request.method == 'POST':
-        status   = "none"
-        users    = request.POST.get('t1', False)
-        password = request.POST.get('t2', False)
+        users = request.POST.get('t1')
+        password = request.POST.get('t2')
+
         con = get_db_connection()
-        with con:
+        try:
             cur = con.cursor()
-            cur.execute("SELECT username, password FROM register")
-            for row in cur.fetchall():
-                if row[0] == users and row[1] == password:
-                    username = users
-                    status   = "success"
-                    break
-        if status == 'success':
-            return render(request, "UserScreen.html", {'username': username})
-        return render(request, 'UserLogin.html', {'data': 'Invalid username or password'})
+            cur.execute(
+                "SELECT username, password FROM register WHERE username=%s",
+                (users,)
+            )
+            row = cur.fetchone()
+        finally:
+            con.close()
+
+        if row and row[1] == password:
+            request.session['username'] = users
+
+            return render(
+                request,
+                'UserScreen.html',
+                {'username': users}
+            )
+
+        return render(
+            request,
+            'UserLogin.html',
+            {'data': 'Invalid username or password'}
+        )
 
 
 def Register(request):
