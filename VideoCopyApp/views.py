@@ -561,8 +561,7 @@ def UploadVideoAction(request):
             os.remove(temp)
             link = matched
 
-        db  = pymysql.connect(host='127.0.0.1', port=3306, user='root',
-                              password='root', database='videocopy', charset='utf8')
+        db = get_db_connection()
         cur = db.cursor()
         cur.execute("INSERT INTO videos VALUES(%s,%s,%s,%s,%s)",
                     (username, fname, dd, status, link))
@@ -599,8 +598,7 @@ def RegisterAction(request):
                     break
 
         if output == "none":
-            db  = pymysql.connect(host='127.0.0.1', port=3306, user='root',
-                                  password='root', database='videocopy', charset='utf8')
+            db = get_db_connection()
             cur = db.cursor()
             cur.execute("INSERT INTO register VALUES(%s,%s,%s,%s,%s)",
                         (username, password, contact, email, address))
