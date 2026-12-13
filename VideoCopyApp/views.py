@@ -64,6 +64,7 @@ def get_db_connection():
         charset='utf8mb4'
     )
 
+
 class CKKSContext:
     """
     Pure-Python CKKS implementation.
