@@ -18,3 +18,8 @@ phe==1.5.0
 #   pip install tenseal
 # or Microsoft SEAL via Python bindings.
 # The interface (encode/encrypt/he_cosine_similarity) is identical.
+
+
+pymupdf
+google-generativeai
+gunicorn
